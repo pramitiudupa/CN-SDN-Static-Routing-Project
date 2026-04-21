@@ -1,0 +1,46 @@
+# ============================================================
+# Static Routing using SDN — Command Reference
+# ============================================================
+
+# ── Step 0: Clean any existing Mininet state ─────────────────
+sudo mn -c
+
+# ── Step 1: Start linear topology (3 switches, 3 hosts) ──────
+sudo mn --topo linear,3 --controller ovsc --switch ovsk --mac
+
+# ── Step 2: Inspect topology ─────────────────────────────────
+net
+
+# ── Step 3: Test baseline connectivity ───────────────────────
+pingall
+
+# ── Step 4: Show installed flow rules ────────────────────────
+sh ovs-ofctl dump-flows s1
+sh ovs-ofctl dump-flows s2
+sh ovs-ofctl dump-flows s3
+
+# ── Step 5: Regression test — delete all flows ───────────────
+sh ovs-ofctl del-flows s1
+sh ovs-ofctl del-flows s2
+sh ovs-ofctl del-flows s3
+
+# Confirm failure (expect 100% packet drop)
+pingall
+
+# ── Step 6: Reinstall static routing flow rules ──────────────
+
+# Switch s1 (connects h1 on port1, s2 on port2)
+sh ovs-ofctl add-flow s1 in_port=1,actions=output:2
+sh ovs-ofctl add-flow s1 in_port=2,actions=output:1
+
+# Switch s2 (connects s1 on port1, h2 on port2, s3 on port3)
+sh ovs-ofctl add-flow s2 in_port=1,actions=output:2,output:3
+sh ovs-ofctl add-flow s2 in_port=2,actions=output:1,output:3
+sh ovs-ofctl add-flow s2 in_port=3,actions=output:1,output:2
+
+# Switch s3 (connects s2 on port1, h3 on port2)
+sh ovs-ofctl add-flow s3 in_port=1,actions=output:2
+sh ovs-ofctl add-flow s3 in_port=2,actions=output:1
+
+# ── Step 7: Final connectivity test (expect 0% drop) ─────────
+pingall
